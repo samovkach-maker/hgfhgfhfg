@@ -1,0 +1,319 @@
+--[[ Cherry Clone Helper — без Reset:
+     • вход в арену строго через синий портал (как Killstreak)
+     • ТП ПЕРЕД клоном (по LookVector) на заданную дистанцию
+     • НЕТ reset при ragdoll — при ragdoll продолжаем ТП к клону
+     • анти-спам ТП и перезапуск после респавна
+]]--
+
+local cloneref = cloneref or function(...) return ... end
+
+-- ===== Slap Battles place-ids =====
+local sbPlaceIds = {
+    [6403373529] = true,
+    [11520107397] = true,
+    [124596094333302] = true,
+    [9015014224] = true,
+}
+if not sbPlaceIds[game.PlaceId] then
+    local mps = cloneref(game:GetService("MarketplaceService"))
+    local name = mps:GetProductInfo(game.PlaceId).Name or "Unknown Game"
+    warn("This helper is for Slap Battles, but you're in "..name)
+    return
+end
+
+if getgenv().CherryHelper_Loaded then return end
+getgenv().CherryHelper_Loaded = true
+
+if not game:IsLoaded() then game.Loaded:Wait() end
+
+-- ===== Services =====
+local CoreGui     = cloneref(game:GetService("CoreGui"))
+local StarterGui  = cloneref(game:GetService("StarterGui"))
+local Players     = cloneref(game:GetService("Players"))
+local Workspace   = cloneref(game:GetService("Workspace"))
+local LocalPlayer = cloneref(Players.LocalPlayer)
+
+-- ===== UI =====
+local guiParent = (gethui and gethui()) or CoreGui:FindFirstChild("RobloxGui") or CoreGui
+local function rnd() local t={} for i=1,math.random(10,20) do t[i]=string.char(math.random(32,126)) end return table.concat(t) end
+
+local ScreenGui = Instance.new("ScreenGui")
+ScreenGui.Name = "CherryCloneHelper_"..rnd()
+ScreenGui.ResetOnSpawn = false
+ScreenGui.Parent = guiParent
+
+local Frame = Instance.new("Frame")
+Frame.Size = UDim2.new(0, 260, 0, 220)
+Frame.Position = UDim2.new(0.5, -130, 0.5, -110)
+Frame.BackgroundColor3 = Color3.fromRGB(36,36,37)
+Frame.Active = true
+Frame.Draggable = true
+Frame.Parent = ScreenGui
+Instance.new("UICorner", Frame).CornerRadius = UDim.new(0,8)
+local st = Instance.new("UIStroke", Frame); st.Color = Color3.fromRGB(60,60,60)
+
+local Title = Instance.new("TextLabel", Frame)
+Title.Size = UDim2.new(1,-60,0,30)
+Title.Position = UDim2.new(0,25,0,0)
+Title.BackgroundTransparency = 1
+Title.Text = "Cherry Clone Helper"
+Title.TextColor3 = Color3.fromRGB(255,255,255)
+Title.Font = Enum.Font.GothamBold
+Title.TextSize = 16
+Title.TextXAlignment = Enum.TextXAlignment.Left
+
+local Minimize = Instance.new("TextButton", Frame)
+Minimize.Size = UDim2.new(0,25,0,25)
+Minimize.Position = UDim2.new(1,-60,0,2)
+Minimize.BackgroundColor3 = Color3.fromRGB(60,60,60)
+Minimize.Text = "_"
+Minimize.TextColor3 = Color3.fromRGB(255,255,255)
+Minimize.Font = Enum.Font.GothamBold
+Minimize.TextSize = 18
+
+local Close = Instance.new("TextButton", Frame)
+Close.Size = UDim2.new(0,25,0,25)
+Close.Position = UDim2.new(1,-30,0,2)
+Close.BackgroundColor3 = Color3.fromRGB(60,60,60)
+Close.Text = "X"
+Close.TextColor3 = Color3.fromRGB(255,255,255)
+Close.Font = Enum.Font.GothamBold
+Close.TextSize = 14
+
+local NameBox = Instance.new("TextBox", Frame)
+NameBox.Position = UDim2.new(0.5, -100, 0, 40)
+NameBox.Size = UDim2.new(0,200,0,30)
+NameBox.PlaceholderText = "Ник владельца Cherry"
+NameBox.BackgroundColor3 = Color3.fromRGB(50,50,50)
+NameBox.TextColor3 = Color3.fromRGB(255,255,255)
+NameBox.Font = Enum.Font.Gotham
+NameBox.TextSize = 14
+NameBox.ClearTextOnFocus = false
+
+local DistBox = Instance.new("TextBox", Frame)
+DistBox.Position = UDim2.new(0.5, -100, 0, 80)
+DistBox.Size = UDim2.new(0,200,0,30)
+DistBox.PlaceholderText = "Дистанция перед клоном (1–200)"
+DistBox.Text = "4"
+DistBox.BackgroundColor3 = Color3.fromRGB(50,50,50)
+DistBox.TextColor3 = Color3.fromRGB(255,255,255)
+DistBox.Font = Enum.Font.Gotham
+DistBox.TextSize = 14
+DistBox.ClearTextOnFocus = false
+
+local Hint = Instance.new("TextLabel", Frame)
+Hint.Position = UDim2.new(0.5, -100, 0, 112)
+Hint.Size = UDim2.new(0,200,0,18)
+Hint.BackgroundTransparency = 1
+Hint.Text = ""
+Hint.TextColor3 = Color3.fromRGB(255,120,120)
+Hint.Font = Enum.Font.Gotham
+Hint.TextSize = 12
+
+local StartBtn = Instance.new("TextButton", Frame)
+StartBtn.Position = UDim2.new(0.5, -100, 0, 140)
+StartBtn.Size = UDim2.new(0,90,0,30)
+StartBtn.Text = "Start"
+StartBtn.BackgroundColor3 = Color3.fromRGB(40,120,40)
+StartBtn.TextColor3 = Color3.fromRGB(255,255,255)
+StartBtn.Font = Enum.Font.GothamBold
+StartBtn.TextSize = 14
+
+local StopBtn = Instance.new("TextButton", Frame)
+StopBtn.Position = UDim2.new(0.5, 10, 0, 140)
+StopBtn.Size = UDim2.new(0,90,0,30)
+StopBtn.Text = "Stop"
+StopBtn.BackgroundColor3 = Color3.fromRGB(120,40,40)
+StopBtn.TextColor3 = Color3.fromRGB(255,255,255)
+StopBtn.Font = Enum.Font.GothamBold
+StopBtn.TextSize = 14
+
+-- ===== Utils =====
+local function notify(msg)
+    pcall(function()
+        StarterGui:SetCore("SendNotification", { Title = "Cherry Helper", Text = msg, Duration = 2 })
+    end)
+end
+
+local function parseDistance(txt)
+    local n = tonumber(txt); if not n then return nil,"Distance must be a number" end
+    n = math.floor(n + 0.0); if n < 1 or n > 200 then return nil,"Distance must be 1–200" end
+    return n
+end
+
+local function findOwnerByInput(input)
+    input = input:lower()
+    for _, pl in ipairs(Players:GetPlayers()) do
+        if pl.Name:lower():find(input) or pl.DisplayName:lower():find(input) then
+            return pl
+        end
+    end
+    return nil
+end
+
+local function getPortal()
+    local lobby = Workspace:FindFirstChild("Lobby"); if not lobby then return nil end
+    local p = lobby:FindFirstChild("Teleport1")
+    return (p and p:IsA("BasePart")) and p or nil
+end
+
+local function charInArena(char)
+    if not char then return false end
+    local flag = char:FindFirstChild("isInArena")
+    return flag and flag.Value or false
+end
+
+-- отключаем ловушки "brazil" в лобби
+pcall(function()
+    local braz = Workspace:WaitForChild("Lobby"):WaitForChild("brazil")
+    for _, part in ipairs(braz:GetDescendants()) do
+        if part:IsA("BasePart") then part.CanTouch = false end
+    end
+end)
+
+-- ===== State =====
+local running = false
+local cherryOwner = nil
+local followDistance = 4
+local tpEnabled = false      -- ТП к клону разрешён только после входа в арену через портал
+local lastTpAt = 0.0
+local TP_COOLDOWN = 0.25
+local MOVE_THRESHOLD = 1.5
+local GEN = 0                -- поколение цикла (анти-дублирование)
+
+DistBox.FocusLost:Connect(function()
+    local n, err = parseDistance(DistBox.Text)
+    if n then followDistance = n; Hint.Text = "" else Hint.Text = err end
+end)
+
+-- ===== Cherry clone HRP =====
+local function getCherryCloneHRP()
+    local folder = Workspace:FindFirstChild("cherry_storage")
+    if not folder or not cherryOwner then return nil end
+    for _, model in ipairs(folder:GetChildren()) do
+        if model:IsA("Model") and string.find(model.Name, "Cherry "..cherryOwner.Name, 1, true) then
+            local hrp = model:FindFirstChild("HumanoidRootPart")
+            if hrp then return hrp end
+        end
+    end
+    return nil
+end
+
+-- ===== Enter arena strictly via blue portal; enable TP only after =====
+local function ensureEnterArena(myGen)
+    local char = LocalPlayer.Character or LocalPlayer.CharacterAdded:Wait()
+    local hrp  = char:WaitForChild("HumanoidRootPart")
+    local portal = getPortal()
+    tpEnabled = false -- блок до фактического входа в арену
+
+    if not portal then return end
+
+    while running and GEN == myGen and cherryOwner do
+        if cherryOwner.Character and charInArena(cherryOwner.Character) then
+            hrp.CFrame = portal.CFrame
+            local t0 = os.clock()
+            repeat task.wait(0.1) until not running or GEN ~= myGen or charInArena(LocalPlayer.Character) or (os.clock()-t0 > 6)
+            if running and GEN == myGen and charInArena(LocalPlayer.Character) then
+                tpEnabled = true -- только теперь разрешаем ТП к клону
+            end
+            break
+        end
+        task.wait(0.2)
+    end
+end
+
+-- ===== TP in front of clone (no spam) =====
+local function tpInFront(hrp, cloneHrp)
+    if not tpEnabled then return end
+    local now = os.clock()
+    if now - lastTpAt < TP_COOLDOWN then return end
+    local front = cloneHrp.Position + cloneHrp.CFrame.LookVector * followDistance
+    if (hrp.Position - front).Magnitude < MOVE_THRESHOLD then return end
+    hrp.CFrame = CFrame.lookAt(front, cloneHrp.Position)
+    lastTpAt = now
+end
+
+-- ===== Follow loop (в арене; ragdoll игнорируем — продолжаем ТП) =====
+local function followLoop(myGen)
+    while running and GEN == myGen and cherryOwner do
+        local char = LocalPlayer.Character
+        if not char then task.wait(0.1) continue end
+
+        local hrp = char:FindFirstChild("HumanoidRootPart")
+        if not hrp then task.wait(0.1) continue end
+
+        -- если внезапно вышли из арены — заново через портал
+        if not charInArena(char) then
+            tpEnabled = false
+            break
+        end
+
+        -- продолжаем ТП к клону даже если ragdolled
+        local cloneHrp = getCherryCloneHRP()
+        if cloneHrp then
+            tpInFront(hrp, cloneHrp)
+        end
+
+        task.wait(0.1)
+    end
+end
+
+-- ===== Orchestrator =====
+local function orchestrate()
+    GEN += 1
+    local myGen = GEN
+    tpEnabled = false
+    lastTpAt = 0
+    ensureEnterArena(myGen)
+    if running and GEN == myGen then
+        followLoop(myGen)
+    end
+end
+
+-- ===== GUI wiring =====
+Minimize.MouseButton1Click:Connect(function()
+    local willShow = (NameBox.Visible == false)
+    for _, ch in ipairs(Frame:GetChildren()) do
+        if (ch:IsA("TextLabel") or ch:IsA("TextButton") or ch:IsA("TextBox")) and ch ~= Title and ch ~= Close and ch ~= Minimize then
+            ch.Visible = willShow
+        end
+    end
+    Frame.Size = willShow and UDim2.new(0,260,0,220) or UDim2.new(0,260,0,30)
+end)
+
+Close.MouseButton1Click:Connect(function()
+    running = false
+    if ScreenGui then ScreenGui:Destroy() end
+    getgenv().CherryHelper_Loaded = nil
+end)
+
+StartBtn.MouseButton1Click:Connect(function()
+    if running then return end
+
+    local n, err = parseDistance(DistBox.Text)
+    if not n then Hint.Text = err; notify(err); return end
+    followDistance = n; Hint.Text = ""
+
+    local inp = NameBox.Text or ""
+    if inp == "" then notify("Введите ник владельца Cherry"); return end
+    local pl = findOwnerByInput(inp)
+    if not pl then notify("Игрок не найден"); return end
+    cherryOwner = pl
+
+    running = true
+    notify("🟢 Cherry Helper: старт")
+    task.spawn(orchestrate)
+end)
+
+StopBtn.MouseButton1Click:Connect(function()
+    running = false
+    notify("⛔ Остановлено")
+end)
+
+-- Полный перезапуск после респавна (без ресета, без ТП до портала)
+LocalPlayer.CharacterAdded:Connect(function()
+    tpEnabled = false
+    if running and cherryOwner then
+        task.spawn(orchestrate)
+    end
+end)
